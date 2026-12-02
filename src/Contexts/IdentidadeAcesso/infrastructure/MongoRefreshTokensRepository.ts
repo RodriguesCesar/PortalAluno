@@ -63,7 +63,7 @@ export class MongoRefreshTokensRepository implements IRefreshTokensRepository {
 
   async revoke(id: string, revokedAt: Date, replacedById?: string): Promise<void> {
     await this.db.collection<RefreshTokenDoc>('refresh_tokens').updateOne(
-      { _id: id, revokedAt: null },
+      { _id: id, revokedAt: { $exists: false } },
       {
         $set: {
           revokedAt,
