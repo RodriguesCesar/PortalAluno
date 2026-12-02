@@ -9,8 +9,16 @@ type Props = {
 };
 
 function PrivateRoute({ children, perfil }: Props) {
-  const { isAuthenticated, perfil: userPerfil } = useAuth();
+  const { isAuthenticated, isLoading, perfil: userPerfil } = useAuth();
   const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto px-4 p-5 text-center text-gray-500 mt-10">
+        Validando sessão...
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
