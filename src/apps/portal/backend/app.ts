@@ -12,6 +12,7 @@ import { BoletimQueryService } from "../../../Contexts/Boletim/application/queri
 import { RegistrarNotaCommandHandler } from "../../../Contexts/Boletim/application/commands/RegistrarNotaCommands";
 import { VinculoDocenteQueryService } from "../../../Contexts/VinculoDocente/application/VinculoDocenteService";
 import { LoginCommandHandler } from "../../../Contexts/IdentidadeAcesso/application/LoginCommandHandler";
+import { AuthSessionService } from "../../../Contexts/IdentidadeAcesso/application/AuthSessionService";
 
 type ReadinessStatus = {
   ready: boolean;
@@ -26,6 +27,7 @@ interface AppDeps {
   vinculoQueries: VinculoDocenteQueryService;
   registrarNotaHandler: RegistrarNotaCommandHandler;
   loginHandler: LoginCommandHandler;
+  authSessionService: AuthSessionService;
   jwtSecret: string;
   frontendOrigin: string;
   readinessCheck?: () => Promise<ReadinessStatus>;
@@ -51,7 +53,7 @@ function buildApp(deps: AppDeps): express.Application {
     deps.boletimQueries,
     deps.vinculoQueries
   );
-  const authController = new AuthController(deps.loginHandler);
+  const authController = new AuthController(deps.loginHandler, deps.authSessionService);
 
   app.use(express.json());
   app.use("/auth/login", loginLimiter);

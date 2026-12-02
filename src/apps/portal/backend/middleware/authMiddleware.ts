@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { Perfil } from '../../../../Contexts/IdentidadeAcesso/domain/Usuario';
+import { ACCESS_TOKEN_COOKIE_NAME, parseCookies } from '../auth/sessionCookies';
 
 export type AuthPayload = {
   sub: string;
@@ -17,15 +18,25 @@ declare global {
   }
 }
 
+function extractAccessToken(request: Request): string | null {
+  const authHeader = request.headers.authorization;
+  if (authHeader?.startsWith('Bearer ')) {
+    return authHeader.slice(7);
+  }
+
+  const cookies = parseCookies(request.headers.cookie);
+  return cookies[ACCESS_TOKEN_COOKIE_NAME] ?? null;
+}
+
 export function authMiddleware(jwtSecret: string) {
   return (request: Request, response: Response, next: NextFunction) => {
-    const authHeader = request.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
+    const token = extractAccessToken(request);
+
+    if (!token) {
       response.status(401).json({ message: 'Token não fornecido.' });
       return;
     }
 
-    const token = authHeader.slice(7);
     try {
       const payload = jwt.verify(token, jwtSecret) as AuthPayload;
       request.auth = payload;

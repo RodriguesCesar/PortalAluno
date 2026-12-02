@@ -67,6 +67,7 @@ Principais variáveis (veja `.env.example`):
 - RABBITMQ_URL
 - RABBITMQ_EXCHANGE
 - JWT_SECRET (obrigatório)
+- JWT_REFRESH_SECRET (recomendado; se ausente, é derivado de `JWT_SECRET`)
 - FRONTEND_ORIGIN
 - REACT_APP_API_URL (frontend)
 
@@ -78,6 +79,13 @@ Principais variáveis (veja `.env.example`):
 - O endpoint `POST /auth/login` possui **rate limiting** (janela de 15 minutos, até 10 tentativas por IP).
 - Em caso de excesso de tentativas, a API retorna `429` com mensagem orientando a tentar novamente depois.
 - Falhas de autenticação retornam mensagem uniforme (**Credenciais inválidas**) para reduzir enumeração de usuários.
+
+## Sessão por cookie e refresh token
+
+- O acesso usa **cookie `httpOnly`** (`portal_access_token`) com vida curta.
+- O refresh usa **cookie `httpOnly`** (`portal_refresh_token`) com rotação a cada renovação.
+- O endpoint `POST /auth/refresh` emite novos cookies e revoga o refresh anterior.
+- O endpoint `POST /auth/logout` revoga a sessão de refresh atual e limpa cookies.
 
 ## Health checks
 
@@ -95,31 +103,19 @@ Principais variáveis (veja `.env.example`):
 
 ### Estado atual
 
-- O token JWT é armazenado em `localStorage` para simplificar o fluxo educacional.
+- O frontend utiliza sessão baseada em cookie `httpOnly`.
+- Não há persistência de token de acesso em `localStorage`.
 
-### Riscos conhecidos
+### Benefícios
 
-- `localStorage` é acessível por JavaScript no navegador.
-- Em caso de XSS, há risco de exfiltração do token e sequestro de sessão.
+- Reduz risco de exfiltração de token em cenários de XSS.
+- Permite renovação de sessão com refresh token rotativo no backend.
 
-### Mitigações de curto prazo
+### Próximos passos recomendados
 
-- Manter validação rigorosa de entrada no backend.
-- Evitar renderização de conteúdo não confiável no frontend.
-- Definir vida útil curta para tokens e revisar escopos de acesso.
-
-### Plano de migração recomendado
-
-1. **Fase 1**: manter fluxo atual com hardening de API e tratamento consistente de erros.
-2. **Fase 2**: migrar autenticação para cookie `httpOnly` + `secure` + `sameSite`.
-3. **Fase 3**: introduzir refresh token com rotação e endpoint dedicado de renovação.
-4. **Fase 4**: remover persistência de token em `localStorage` e ajustar frontend para sessão baseada em cookie.
-
-### Critério de conclusão da migração
-
-- Nenhum token de acesso armazenado em `localStorage`.
-- Renovação de sessão controlada por refresh token rotativo.
-- Logout revogando sessão no backend.
+1. Reforçar proteção CSRF para operações sensíveis.
+2. Implementar revogação por dispositivo/sessão (visão de sessões ativas).
+3. Ajustar políticas de expiração por perfil de risco.
 
 ---
 
@@ -127,16 +123,13 @@ Principais variáveis (veja `.env.example`):
 
 - **Segredos**
   - Não comite `.env` em repositório.
-  - Trate `JWT_SECRET` como segredo sensível e faça rotação periódica.
+  - Trate `JWT_SECRET` e `JWT_REFRESH_SECRET` como segredos sensíveis e faça rotação periódica.
 - **CORS por ambiente**
   - Defina `FRONTEND_ORIGIN` de acordo com o ambiente (dev/homolog/prod).
   - Evite origem ampla (`*`) em produção.
 - **Logs**
   - Não registrar token JWT, senhas, cookies, ou payloads sensíveis.
   - Em erros, priorizar mensagens técnicas sem dados pessoais.
-- **Sessão**
-  - Estado atual usa `localStorage` (educacional).
-  - Estratégia recomendada para produção: cookie `httpOnly` + refresh token com rotação.
 
 ---
 
