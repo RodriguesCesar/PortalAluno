@@ -17,10 +17,11 @@ function authHeader(token: string): { Authorization: string } {
   return { Authorization: `Bearer ${token}` };
 }
 
-function getCookieHeader(setCookieHeader: string[] | undefined, cookieName: string): string[] | null {
+function getCookieHeader(setCookieHeader: string | string[] | undefined, cookieName: string): string[] | null {
   if (!setCookieHeader) return null;
 
-  const raw = setCookieHeader.find((cookie) => cookie.startsWith(`${cookieName}=`));
+  const allCookies = Array.isArray(setCookieHeader) ? setCookieHeader : [setCookieHeader];
+  const raw = allCookies.find((cookie) => cookie.startsWith(`${cookieName}=`));
   if (!raw) return null;
 
   const [pair] = raw.split(';');
