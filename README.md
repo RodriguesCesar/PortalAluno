@@ -77,6 +77,17 @@ Principais variáveis (veja `.env.example`):
 - O backend aplica **headers de segurança** com `helmet`.
 - O endpoint `POST /auth/login` possui **rate limiting** (janela de 15 minutos, até 10 tentativas por IP).
 - Em caso de excesso de tentativas, a API retorna `429` com mensagem orientando a tentar novamente depois.
+- Falhas de autenticação retornam mensagem uniforme (**Credenciais inválidas**) para reduzir enumeração de usuários.
+
+## Health checks
+
+- `GET /health/live`
+  - Verifica se o processo HTTP está ativo.
+  - Retorno esperado: `200` com `{ ok: true, status: "live" }`.
+
+- `GET /health/ready`
+  - Verifica prontidão das dependências críticas (MongoDB e RabbitMQ).
+  - Retorna `200` quando pronto e `503` quando não pronto.
 
 ---
 
@@ -158,4 +169,3 @@ Principais variáveis (veja `.env.example`):
 1. Abra uma issue descrevendo a mudança.
 2. Crie um branch nomeado `feat/<descricao>` ou `fix/<descricao>`.
 3. Faça PR com descrição e link para issue.
-
