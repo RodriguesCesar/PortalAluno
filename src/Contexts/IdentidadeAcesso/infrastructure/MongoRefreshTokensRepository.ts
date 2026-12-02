@@ -25,11 +25,20 @@ export class MongoRefreshTokensRepository implements IRefreshTokensRepository {
       referenciaId: record.referenciaId,
       tokenHash: record.tokenHash,
       expiresAt: record.expiresAt,
-      createdAt: record.createdAt,
-      revokedAt: record.revokedAt,
-      replacedById: record.replacedById,
-      lastUsedAt: record.lastUsedAt
+      createdAt: record.createdAt
     };
+
+    if (record.revokedAt) {
+      doc.revokedAt = record.revokedAt;
+    }
+
+    if (record.replacedById) {
+      doc.replacedById = record.replacedById;
+    }
+
+    if (record.lastUsedAt) {
+      doc.lastUsedAt = record.lastUsedAt;
+    }
 
     await this.db.collection<RefreshTokenDoc>('refresh_tokens').replaceOne({ _id: record.id }, doc, { upsert: true });
   }
@@ -54,7 +63,7 @@ export class MongoRefreshTokensRepository implements IRefreshTokensRepository {
 
   async revoke(id: string, revokedAt: Date, replacedById?: string): Promise<void> {
     await this.db.collection<RefreshTokenDoc>('refresh_tokens').updateOne(
-      { _id: id, revokedAt: { $exists: false } },
+      { _id: id, revokedAt: null },
       {
         $set: {
           revokedAt,
