@@ -17,14 +17,14 @@ function authHeader(token: string): { Authorization: string } {
   return { Authorization: `Bearer ${token}` };
 }
 
-function getCookieValue(setCookieHeader: string[] | undefined, cookieName: string): string | null {
+function getCookieHeader(setCookieHeader: string[] | undefined, cookieName: string): string[] | null {
   if (!setCookieHeader) return null;
 
   const raw = setCookieHeader.find((cookie) => cookie.startsWith(`${cookieName}=`));
   if (!raw) return null;
 
   const [pair] = raw.split(';');
-  return pair;
+  return [pair];
 }
 
 async function loginAs(email: string, senha: string): Promise<string> {
@@ -206,8 +206,8 @@ test("deve rotacionar refresh token e bloquear replay do token antigo", async ()
 
   assert.equal(loginResponse.status, 200);
 
-  const oldRefreshCookie = getCookieValue(loginResponse.headers['set-cookie'], 'portal_refresh_token');
-  assert.equal(typeof oldRefreshCookie, 'string');
+  const oldRefreshCookie = getCookieHeader(loginResponse.headers['set-cookie'], 'portal_refresh_token');
+  assert.equal(Array.isArray(oldRefreshCookie), true);
 
   const refreshResponse = await request(app)
     .post('/auth/refresh')
@@ -215,9 +215,9 @@ test("deve rotacionar refresh token e bloquear replay do token antigo", async ()
 
   assert.equal(refreshResponse.status, 200);
 
-  const newRefreshCookie = getCookieValue(refreshResponse.headers['set-cookie'], 'portal_refresh_token');
-  assert.equal(typeof newRefreshCookie, 'string');
-  assert.notEqual(newRefreshCookie, oldRefreshCookie);
+  const newRefreshCookie = getCookieHeader(refreshResponse.headers['set-cookie'], 'portal_refresh_token');
+  assert.equal(Array.isArray(newRefreshCookie), true);
+  assert.notEqual(newRefreshCookie?.[0], oldRefreshCookie?.[0]);
 
   const replayResponse = await request(app)
     .post('/auth/refresh')
