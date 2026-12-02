@@ -13,6 +13,14 @@ import { RegistrarNotaCommandHandler } from "../../../Contexts/Boletim/applicati
 import { VinculoDocenteQueryService } from "../../../Contexts/VinculoDocente/application/VinculoDocenteService";
 import { LoginCommandHandler } from "../../../Contexts/IdentidadeAcesso/application/LoginCommandHandler";
 
+type ReadinessStatus = {
+  ready: boolean;
+  checks: {
+    mongo: boolean;
+    rabbitmq: boolean;
+  };
+};
+
 interface AppDeps {
   boletimQueries: BoletimQueryService;
   vinculoQueries: VinculoDocenteQueryService;
@@ -20,6 +28,7 @@ interface AppDeps {
   loginHandler: LoginCommandHandler;
   jwtSecret: string;
   frontendOrigin: string;
+  readinessCheck?: () => Promise<ReadinessStatus>;
 }
 
 function buildApp(deps: AppDeps): express.Application {
@@ -46,6 +55,35 @@ function buildApp(deps: AppDeps): express.Application {
 
   app.use(express.json());
   app.use("/auth/login", loginLimiter);
+
+  app.get("/health/live", (_, response) => {
+    response.status(200).json({ ok: true, status: "live" });
+  });
+
+  app.get("/health/ready", async (_, response) => {
+    try {
+      if (!deps.readinessCheck) {
+        response.status(200).json({
+          ok: true,
+          status: "ready",
+          checks: { mongo: true, rabbitmq: true }
+        });
+        return;
+      }
+
+      const status = await deps.readinessCheck();
+      if (!status.ready) {
+        response.status(503).json({ ok: false, status: "not-ready", checks: status.checks });
+        return;
+      }
+
+      response.status(200).json({ ok: true, status: "ready", checks: status.checks });
+    } catch (error) {
+      console.error("Falha ao verificar readiness:", error);
+      response.status(503).json({ ok: false, status: "not-ready", checks: { mongo: false, rabbitmq: false } });
+    }
+  });
+
   app.use(buildRoutes(alunosController, professoresController, authController, deps.jwtSecret));
 
   app.use((error: unknown, _: express.Request, response: express.Response, __: express.NextFunction) => {

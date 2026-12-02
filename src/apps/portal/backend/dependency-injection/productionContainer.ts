@@ -59,6 +59,27 @@ export async function buildProductionContainer() {
   );
   const loginHandler = new LoginCommandHandler(usuariosRepository, jwtSecret);
 
+  const readinessCheck = async () => {
+    const checks = {
+      mongo: false,
+      rabbitmq: false
+    };
+
+    try {
+      await db.command({ ping: 1 });
+      checks.mongo = true;
+    } catch {
+      checks.mongo = false;
+    }
+
+    checks.rabbitmq = await eventBus.isHealthy();
+
+    return {
+      ready: checks.mongo && checks.rabbitmq,
+      checks
+    };
+  };
+
   const shutdown = async () => {
     await eventBus.disconnect();
     await disconnectMongo();
@@ -71,6 +92,7 @@ export async function buildProductionContainer() {
     loginHandler,
     jwtSecret,
     frontendOrigin,
+    readinessCheck,
     shutdown
   };
 }

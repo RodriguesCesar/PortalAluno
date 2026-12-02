@@ -23,6 +23,17 @@ export class RabbitMqEventBus implements IEventBus {
     this.model = null;
   }
 
+  async isHealthy(): Promise<boolean> {
+    if (!this.channel) return false;
+
+    try {
+      await this.channel.checkExchange(this.exchange);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async publicar<TPayload>(event: IDomainEvent<TPayload>): Promise<void> {
     if (!this.channel) {
       throw new Error("RabbitMqEventBus não está conectado. Chame connect() primeiro.");

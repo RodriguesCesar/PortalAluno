@@ -15,8 +15,8 @@ export class AuthController {
     try {
       const result = await this.loginHandler.executar({ email, senha });
       response.json(result);
-    } catch (err) {
-      response.status(401).json({ message: (err as Error).message });
+    } catch {
+      response.status(401).json({ message: 'Credenciais inválidas.' });
     }
   };
 }

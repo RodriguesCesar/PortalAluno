@@ -133,6 +133,42 @@ after(async () => {
   await shutdown?.();
 });
 
+test("deve retornar liveness com status live", async () => {
+  const response = await request(app).get("/health/live");
+  assert.equal(response.status, 200);
+  assert.equal(response.body.ok, true);
+  assert.equal(response.body.status, "live");
+});
+
+test("deve retornar readiness com status ready e checks", async () => {
+  const response = await request(app).get("/health/ready");
+  assert.equal(response.status, 200);
+  assert.equal(response.body.ok, true);
+  assert.equal(response.body.status, "ready");
+  assert.equal(response.body.checks.mongo, true);
+  assert.equal(response.body.checks.rabbitmq, true);
+});
+
+test("deve retornar erro uniforme para e-mail inexistente", async () => {
+  const response = await request(app).post("/auth/login").send({
+    email: "naoexiste@portal.dev",
+    senha: "123456"
+  });
+
+  assert.equal(response.status, 401);
+  assert.equal(response.body.message, "Credenciais inválidas.");
+});
+
+test("deve retornar erro uniforme para senha inválida", async () => {
+  const response = await request(app).post("/auth/login").send({
+    email: "aluno1@portal.dev",
+    senha: "senha-incorreta"
+  });
+
+  assert.equal(response.status, 401);
+  assert.equal(response.body.message, "Credenciais inválidas.");
+});
+
 test("deve bloquear rota protegida sem token", async () => {
   const response = await request(app).get("/professores/prof-1/vinculos");
   assert.equal(response.status, 401);
@@ -224,5 +260,3 @@ test("deve retornar 400 quando payload de nota é inválido", async () => {
 
   assert.equal(response.status, 400);
 });
-
-
