@@ -14,26 +14,22 @@ export type LoginResult = {
   referenciaId: string;
 };
 
+const INVALID_CREDENTIALS_MESSAGE = 'Credenciais inválidas.';
+const DUMMY_BCRYPT_HASH = '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
+
 export class LoginCommandHandler {
   constructor(
     private readonly usuariosRepository: IUsuariosRepository,
     private readonly jwtSecret: string
-  ) 
-  {
-    
-  }
+  ) {}
 
   async executar(command: LoginCommand): Promise<LoginResult> {
-   
     const usuario = await this.usuariosRepository.buscarPorEmail(command.email);
-   
-    if (!usuario) {
-      throw new Error('usuário inválido.');
-    }
-   
-    const senhaValida = await bcrypt.compare(command.senha, usuario.senhaHash);
-    if (!senhaValida) {
-      throw new Error('senha inválida.');
+    const senhaHash = usuario?.senhaHash ?? DUMMY_BCRYPT_HASH;
+    const senhaValida = await bcrypt.compare(command.senha, senhaHash);
+
+    if (!usuario || !senhaValida) {
+      throw new Error(INVALID_CREDENTIALS_MESSAGE);
     }
 
     const token = jwt.sign(
