@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
-import { login as loginService, logout as logoutService, me, Perfil, refreshSession } from '../services/auth';
+import { logout as logoutService, me, Perfil, refreshSession } from '../services/auth';
 
 type AuthState = {
   isAuthenticated: boolean;
