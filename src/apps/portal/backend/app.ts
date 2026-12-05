@@ -4,6 +4,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { ZodError } from "zod";
 import { DomainError } from "../../../Contexts/Shared/DomainError";
+import { logger } from "../../../Contexts/Shared/Logger";
 import { AlunosController } from "./controllers/alunosController";
 import { ProfessoresController } from "./controllers/professoresController";
 import { AuthController } from "./controllers/authController";
@@ -13,6 +14,7 @@ import { RegistrarNotaCommandHandler } from "../../../Contexts/Boletim/applicati
 import { VinculoDocenteQueryService } from "../../../Contexts/VinculoDocente/application/VinculoDocenteService";
 import { LoginCommandHandler } from "../../../Contexts/IdentidadeAcesso/application/LoginCommandHandler";
 import { AuthSessionService } from "../../../Contexts/IdentidadeAcesso/application/AuthSessionService";
+import { requestIdMiddleware, requestLoggingMiddleware } from "./middleware/observabilityMiddleware";
 
 type ReadinessStatus = {
   ready: boolean;
@@ -44,6 +46,8 @@ function buildApp(deps: AppDeps): express.Application {
     message: { message: "Muitas tentativas de login. Tente novamente em alguns minutos." }
   });
 
+  app.use(requestIdMiddleware);
+  app.use(requestLoggingMiddleware);
   app.use(helmet());
   app.use(cors({ origin: deps.frontendOrigin, credentials: true }));
 
@@ -62,7 +66,7 @@ function buildApp(deps: AppDeps): express.Application {
     response.status(200).json({ ok: true, status: "live" });
   });
 
-  app.get("/health/ready", async (_, response) => {
+  app.get("/health/ready", async (request, response) => {
     try {
       if (!deps.readinessCheck) {
         response.status(200).json({
@@ -81,31 +85,55 @@ function buildApp(deps: AppDeps): express.Application {
 
       response.status(200).json({ ok: true, status: "ready", checks: status.checks });
     } catch (error) {
-      console.error("Falha ao verificar readiness:", error);
+      logger.error("Falha ao verificar readiness", {
+        requestId: request.requestId,
+        error
+      });
+
       response.status(503).json({ ok: false, status: "not-ready", checks: { mongo: false, rabbitmq: false } });
     }
   });
 
   app.use(buildRoutes(alunosController, professoresController, authController, deps.jwtSecret));
 
-  app.use((error: unknown, _: express.Request, response: express.Response, __: express.NextFunction) => {
+  app.use((error: unknown, request: express.Request, response: express.Response, _: express.NextFunction) => {
     if (error instanceof DomainError) {
-      response.status(400).json({ message: error.message });
+      logger.warn("Domain error", {
+        requestId: request.requestId,
+        path: request.originalUrl,
+        method: request.method,
+        message: error.message
+      });
+
+      response.status(400).json({ message: error.message, requestId: request.requestId });
       return;
     }
 
     if (error instanceof ZodError) {
       const firstIssue = error.issues[0];
-      response.status(400).json({ message: firstIssue?.message ?? "Requisição inválida." });
+
+      logger.warn("Validation error", {
+        requestId: request.requestId,
+        path: request.originalUrl,
+        method: request.method,
+        issue: firstIssue?.message ?? "Requisição inválida."
+      });
+
+      response.status(400).json({
+        message: firstIssue?.message ?? "Requisição inválida.",
+        requestId: request.requestId
+      });
       return;
     }
 
-    if (error instanceof Error) {
-      response.status(500).json({ message: "Erro inesperado" });
-      return;
-    }
+    logger.error("Unhandled application error", {
+      requestId: request.requestId,
+      path: request.originalUrl,
+      method: request.method,
+      error
+    });
 
-    response.status(500).json({ message: "Erro inesperado" });
+    response.status(500).json({ message: "Erro inesperado", requestId: request.requestId });
   });
 
   return app;

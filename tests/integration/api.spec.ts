@@ -153,6 +153,13 @@ test("deve retornar liveness com status live", async () => {
   assert.equal(response.body.status, "live");
 });
 
+test("deve retornar request-id no header de resposta", async () => {
+  const response = await request(app).get("/health/live");
+  assert.equal(response.status, 200);
+  assert.equal(typeof response.headers["x-request-id"], "string");
+  assert.equal((response.headers["x-request-id"] as string).length > 0, true);
+});
+
 test("deve retornar readiness com status ready e checks", async () => {
   const response = await request(app).get("/health/ready");
   assert.equal(response.status, 200);

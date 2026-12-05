@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { logger } from "../../../Contexts/Shared/Logger";
 import { createProductionApp } from "./app";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -7,15 +8,13 @@ async function main() {
   const { app, shutdown } = await createProductionApp();
 
   const server = app.listen(PORT, () => {
-    // eslint-disable-next-line no-console
-    console.log(`Portal de notas rodando em http://localhost:${PORT}`);
+    logger.info("Servidor iniciado", { port: PORT });
   });
 
   const stop = async () => {
     server.close();
     await shutdown();
-    // eslint-disable-next-line no-console
-    console.log("Servidor encerrado.");
+    logger.info("Servidor encerrado.");
     process.exit(0);
   };
 
@@ -24,7 +23,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("Falha ao inicializar servidor:", error);
+  logger.error("Falha ao inicializar servidor", { error });
   process.exit(1);
 });
-
