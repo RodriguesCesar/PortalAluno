@@ -66,6 +66,9 @@ Principais variáveis (veja `.env.example`):
 - MONGODB_URI
 - RABBITMQ_URL
 - RABBITMQ_EXCHANGE
+- RABBITMQ_CONNECT_MAX_RETRIES (opcional, padrão: 5)
+- RABBITMQ_CONNECT_INITIAL_DELAY_MS (opcional, padrão: 500)
+- RABBITMQ_CONNECT_MAX_DELAY_MS (opcional, padrão: 5000)
 - JWT_SECRET (obrigatório)
 - JWT_REFRESH_SECRET (recomendado; se ausente, é derivado de `JWT_SECRET`)
 - FRONTEND_ORIGIN
@@ -96,6 +99,14 @@ Principais variáveis (veja `.env.example`):
 - `GET /health/ready`
   - Verifica prontidão das dependências críticas (MongoDB e RabbitMQ).
   - Retorna `200` quando pronto e `503` quando não pronto.
+
+---
+
+## Observabilidade e resiliência
+
+- Cada request recebe/propaga `x-request-id`.
+- Logs estruturados em JSON para requests, validações e erros não tratados.
+- O backend tenta reconectar ao RabbitMQ com retry e backoff exponencial na inicialização/publicação.
 
 ---
 
