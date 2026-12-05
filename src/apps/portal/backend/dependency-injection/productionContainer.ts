@@ -13,6 +13,8 @@ import { MongoUsuariosRepository } from "../../../../Contexts/IdentidadeAcesso/i
 import { LoginCommandHandler } from "../../../../Contexts/IdentidadeAcesso/application/LoginCommandHandler";
 import { MongoCatalogoRepository } from "../../../../Contexts/CatalogoAcademico/infrastructure/MongoCatalogoRepository";
 import { MongoAlunosRepository } from "../../../../Contexts/Alunos/infrastructure/MongoAlunosRepository";
+import { MongoRefreshTokensRepository } from "../../../../Contexts/IdentidadeAcesso/infrastructure/MongoRefreshTokensRepository";
+import { AuthSessionService } from "../../../../Contexts/IdentidadeAcesso/application/AuthSessionService";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -25,6 +27,7 @@ export async function buildProductionContainer() {
   const rabbitUrl = requireEnv("RABBITMQ_URL");
   const exchange = requireEnv("RABBITMQ_EXCHANGE");
   const jwtSecret = requireEnv("JWT_SECRET");
+  const refreshJwtSecret = process.env["JWT_REFRESH_SECRET"] ?? `${jwtSecret}:refresh`;
   const frontendOrigin = process.env["FRONTEND_ORIGIN"] ?? "http://localhost:8032";
 
   const [dbName] = mongoUri.split("/").reverse();
@@ -39,6 +42,7 @@ export async function buildProductionContainer() {
   const matriculasRepository = new MongoMatriculasRepository(db);
   const vinculoDocenteRepository = new MongoVinculoDocenteRepository(db);
   const usuariosRepository = new MongoUsuariosRepository(db);
+  const refreshTokensRepository = new MongoRefreshTokensRepository(db);
   const catalogoRepository = new MongoCatalogoRepository(db);
   const alunosRepository = new MongoAlunosRepository(db);
 
@@ -58,6 +62,7 @@ export async function buildProductionContainer() {
     alunosRepository
   );
   const loginHandler = new LoginCommandHandler(usuariosRepository, jwtSecret);
+  const authSessionService = new AuthSessionService(refreshTokensRepository, jwtSecret, refreshJwtSecret);
 
   const readinessCheck = async () => {
     const checks = {
@@ -90,6 +95,7 @@ export async function buildProductionContainer() {
     vinculoQueries,
     registrarNotaHandler,
     loginHandler,
+    authSessionService,
     jwtSecret,
     frontendOrigin,
     readinessCheck,

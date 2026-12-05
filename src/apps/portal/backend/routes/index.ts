@@ -17,6 +17,9 @@ export function buildRoutes(
 
   // Autenticação (pública)
   router.post("/auth/login", authController.login);
+  router.post("/auth/refresh", authController.refresh);
+  router.post("/auth/logout", authController.logout);
+  router.get("/auth/me", auth, authController.me);
 
   // Rotas do aluno (requer token + perfil ALUNO + ownership)
   router.get("/alunos/:alunoId/disciplinas/atuais", auth, requirePerfil("ALUNO"), requireOwnership("alunoId"), alunosController.buscarDisciplinasAtuais);

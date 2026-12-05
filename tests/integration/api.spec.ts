@@ -17,6 +17,17 @@ function authHeader(token: string): { Authorization: string } {
   return { Authorization: `Bearer ${token}` };
 }
 
+function getCookieHeader(setCookieHeader: string | string[] | undefined, cookieName: string): string[] | null {
+  if (!setCookieHeader) return null;
+
+  const allCookies = Array.isArray(setCookieHeader) ? setCookieHeader : [setCookieHeader];
+  const raw = allCookies.find((cookie) => cookie.startsWith(`${cookieName}=`));
+  if (!raw) return null;
+
+  const [pair] = raw.split(';');
+  return [pair];
+}
+
 async function loginAs(email: string, senha: string): Promise<string> {
   const response = await request(app).post("/auth/login").send({ email, senha });
   assert.equal(response.status, 200);
@@ -35,12 +46,14 @@ before(async () => {
   const vinculosDocentes = db.collection<any>("vinculos_docentes");
   const boletins = db.collection<any>("boletins_disciplinas");
   const usuarios = db.collection<any>("usuarios");
+  const refreshTokens = db.collection<any>("refresh_tokens");
 
   await alunosMatriculados.deleteMany({});
   await matriculasDisciplinas.deleteMany({});
   await vinculosDocentes.deleteMany({});
   await boletins.deleteMany({});
   await usuarios.deleteMany({});
+  await refreshTokens.deleteMany({});
 
   await alunosMatriculados.insertMany([
     { _id: "mat-1", id: "mat-1", alunoId: "aluno-1", cursoId: "curso-1", turmaId: "turma-1", periodoLetivo: "2026-1" },
@@ -167,6 +180,68 @@ test("deve retornar erro uniforme para senha inválida", async () => {
 
   assert.equal(response.status, 401);
   assert.equal(response.body.message, "Credenciais inválidas.");
+});
+
+test("deve permitir acesso em rota protegida com cookie httpOnly", async () => {
+  const agent = request.agent(app);
+
+  const loginResponse = await agent.post('/auth/login').send({
+    email: 'aluno1@portal.dev',
+    senha: '123456'
+  });
+
+  assert.equal(loginResponse.status, 200);
+
+  const response = await agent
+    .get('/alunos/aluno-1/disciplinas/atuais');
+
+  assert.equal(response.status, 200);
+  assert.equal(Array.isArray(response.body), true);
+});
+
+test("deve rotacionar refresh token e bloquear replay do token antigo", async () => {
+  const loginResponse = await request(app).post('/auth/login').send({
+    email: 'aluno1@portal.dev',
+    senha: '123456'
+  });
+
+  assert.equal(loginResponse.status, 200);
+
+  const oldRefreshCookie = getCookieHeader(loginResponse.headers['set-cookie'], 'portal_refresh_token');
+  assert.equal(Array.isArray(oldRefreshCookie), true);
+
+  const refreshResponse = await request(app)
+    .post('/auth/refresh')
+    .set('Cookie', oldRefreshCookie!);
+
+  assert.equal(refreshResponse.status, 200);
+
+  const newRefreshCookie = getCookieHeader(refreshResponse.headers['set-cookie'], 'portal_refresh_token');
+  assert.equal(Array.isArray(newRefreshCookie), true);
+  assert.notEqual(newRefreshCookie?.[0], oldRefreshCookie?.[0]);
+
+  const replayResponse = await request(app)
+    .post('/auth/refresh')
+    .set('Cookie', oldRefreshCookie!);
+
+  assert.equal(replayResponse.status, 401);
+});
+
+test("deve expor dados da sessão autenticada em /auth/me", async () => {
+  const agent = request.agent(app);
+
+  const loginResponse = await agent.post('/auth/login').send({
+    email: 'prof1@portal.dev',
+    senha: '123456'
+  });
+
+  assert.equal(loginResponse.status, 200);
+
+  const meResponse = await agent.get('/auth/me');
+
+  assert.equal(meResponse.status, 200);
+  assert.equal(meResponse.body.perfil, 'PROFESSOR');
+  assert.equal(meResponse.body.referenciaId, 'prof-1');
 });
 
 test("deve bloquear rota protegida sem token", async () => {

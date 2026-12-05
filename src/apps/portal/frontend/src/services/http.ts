@@ -3,6 +3,40 @@ type ErrorBody = {
   error?: string;
 };
 
+const API_URL = process.env.REACT_APP_API_URL ?? 'http://localhost:3000';
+
+function isAuthEndpoint(input: RequestInfo | URL): boolean {
+  const url = typeof input === 'string' ? input : input.toString();
+  return (
+    url.includes('/auth/login') ||
+    url.includes('/auth/refresh') ||
+    url.includes('/auth/logout')
+  );
+}
+
+async function performRequest(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  alreadyRetried = false
+): Promise<Response> {
+  const response = await fetch(input, { credentials: 'include', ...init });
+
+  if (response.status !== 401 || alreadyRetried || isAuthEndpoint(input)) {
+    return response;
+  }
+
+  const refreshed = await fetch(`${API_URL}/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+
+  if (!refreshed.ok) {
+    return response;
+  }
+
+  return fetch(input, { credentials: 'include', ...init });
+}
+
 async function extractErrorMessage(response: Response, fallbackMessage: string): Promise<string> {
   const contentType = response.headers.get('content-type') ?? '';
 
@@ -23,7 +57,7 @@ export async function requestJson<T>(
   init: RequestInit,
   fallbackMessage: string
 ): Promise<T> {
-  const response = await fetch(input, init);
+  const response = await performRequest(input, init);
 
   if (!response.ok) {
     throw new Error(await extractErrorMessage(response, fallbackMessage));
@@ -37,7 +71,7 @@ export async function request(
   init: RequestInit,
   fallbackMessage: string
 ): Promise<Response> {
-  const response = await fetch(input, init);
+  const response = await performRequest(input, init);
 
   if (!response.ok) {
     throw new Error(await extractErrorMessage(response, fallbackMessage));

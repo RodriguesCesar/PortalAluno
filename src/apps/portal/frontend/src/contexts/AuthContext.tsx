@@ -1,57 +1,93 @@
-import React, { createContext, useCallback, useContext, useState, ReactNode } from 'react';
-import { Perfil } from '../services/auth';
-
-const TOKEN_KEY = 'portal_notas_token';
-const PERFIL_KEY = 'portal_notas_perfil';
-const REF_KEY = 'portal_notas_referenciaId';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { logout as logoutService, me, Perfil, refreshSession } from '../services/auth';
 
 type AuthState = {
-  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
   perfil: Perfil | null;
   referenciaId: string | null;
 };
 
 type AuthContextValue = AuthState & {
-  isAuthenticated: boolean;
   signIn: (token: string, perfil: Perfil, referenciaId: string) => void;
   signOut: () => void;
-  authHeader: () => { Authorization: string } | Record<string, never>;
+  authHeader: () => Record<string, never>;
+  syncSession: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>(() => ({
-    token: localStorage.getItem(TOKEN_KEY),
-    perfil: localStorage.getItem(PERFIL_KEY) as Perfil | null,
-    referenciaId: localStorage.getItem(REF_KEY),
-  }));
+function unauthenticatedState(): AuthState {
+  return {
+    isAuthenticated: false,
+    isLoading: false,
+    perfil: null,
+    referenciaId: null,
+  };
+}
 
-  const signIn = useCallback((token: string, perfil: Perfil, referenciaId: string) => {
-    localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(PERFIL_KEY, perfil);
-    localStorage.setItem(REF_KEY, referenciaId);
-    setState({ token, perfil, referenciaId });
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AuthState>({
+    isAuthenticated: false,
+    isLoading: true,
+    perfil: null,
+    referenciaId: null,
+  });
+
+  const syncSession = useCallback(async () => {
+    try {
+      const session = await me();
+      setState({
+        isAuthenticated: true,
+        isLoading: false,
+        perfil: session.perfil,
+        referenciaId: session.referenciaId,
+      });
+      return;
+    } catch {
+      // tenta renovar sessão automaticamente
+    }
+
+    try {
+      const renewed = await refreshSession();
+      setState({
+        isAuthenticated: true,
+        isLoading: false,
+        perfil: renewed.perfil,
+        referenciaId: renewed.referenciaId,
+      });
+    } catch {
+      setState(unauthenticatedState());
+    }
+  }, []);
+
+  useEffect(() => {
+    void syncSession();
+  }, [syncSession]);
+
+  const signIn = useCallback((_: string, perfil: Perfil, referenciaId: string) => {
+    setState({
+      isAuthenticated: true,
+      isLoading: false,
+      perfil,
+      referenciaId,
+    });
   }, []);
 
   const signOut = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(PERFIL_KEY);
-    localStorage.removeItem(REF_KEY);
-    setState({ token: null, perfil: null, referenciaId: null });
+    void logoutService().finally(() => {
+      setState(unauthenticatedState());
+    });
   }, []);
 
-  const authHeader = useCallback((): { Authorization: string } | Record<string, never> => {
-    return state.token ? { Authorization: `Bearer ${state.token}` } : {};
-  }, [state.token]);
+  const authHeader = useCallback((): Record<string, never> => ({}), []);
 
-  return (
-    <AuthContext.Provider
-      value={{ ...state, isAuthenticated: !!state.token, signIn, signOut, authHeader }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo<AuthContextValue>(
+    () => ({ ...state, signIn, signOut, authHeader, syncSession }),
+    [state, signIn, signOut, authHeader, syncSession]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

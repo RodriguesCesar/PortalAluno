@@ -20,4 +20,14 @@ export async function ensureIndexes(db: Db): Promise<void> {
     { professorId: 1, cursoId: 1, turmaId: 1, disciplinaId: 1 },
     { unique: true, background: true }
   );
+
+  await db.collection("refresh_tokens").createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0, background: true }
+  );
+
+  await db.collection("refresh_tokens").createIndex(
+    { userId: 1, revokedAt: 1 },
+    { background: true }
+  );
 }
