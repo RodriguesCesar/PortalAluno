@@ -130,6 +130,21 @@ Principais variáveis (veja `.env.example`):
 
 ---
 
+## Testes de frontend (comportamento)
+
+- `PrivateRoute` agora possui testes cobrindo:
+  - estado de loading;
+  - redirecionamento para login sem sessão;
+  - bloqueio de perfil não autorizado;
+  - renderização quando autenticado e autorizado.
+- `AuthContext` possui testes para:
+  - sincronização inicial com `/auth/me`;
+  - fallback para `/auth/refresh`;
+  - limpeza de estado quando sessão expira;
+  - fluxo de logout.
+
+---
+
 ## Baseline operacional de segurança
 
 - **Segredos**
@@ -151,12 +166,29 @@ Principais variáveis (veja `.env.example`):
   - build e testes de frontend;
   - auditoria de dependências.
 
+### Governança de segurança automatizada
+
+- **CodeQL** em `.github/workflows/codeql.yml` para análise estática contínua.
+- **Dependabot** em `.github/dependabot.yml` para atualização semanal de dependências e GitHub Actions.
+- **Secret scanning em CI** com Gitleaks em `.github/workflows/secret-scanning.yml`.
+
 ### Política de falha no pipeline
 
 - **Bloqueante**: lint/build/test e auditoria de dependências de produção do backend (`npm audit --omit=dev --audit-level=high`).
 - **Advisory (temporário)**: auditoria de dependências de produção do frontend.
   - A falha é registrada no workflow, mas não bloqueia merge nesta fase.
   - Meta: tornar bloqueante após estabilização das dependências legadas.
+
+---
+
+## Plano de modernização do frontend (`react-scripts`)
+
+Planejamento incremental recomendado:
+
+1. **Inventário de compatibilidade**: mapear bibliotecas e scripts acoplados ao CRA.
+2. **PoC com Vite**: criar branch de experimento com build paralelo (sem troca imediata).
+3. **Migração de testes**: alinhar setup de testes (`jest`/`vitest`) antes do cutover.
+4. **Cutover controlado**: trocar o pipeline de build em PR dedicado com rollback simples.
 
 ---
 
