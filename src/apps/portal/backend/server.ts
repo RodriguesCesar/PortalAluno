@@ -1,4 +1,5 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+dotenv.config();
 import { logger } from "../../../Contexts/Shared/Logger";
 import { createProductionApp } from "./app";
 
