@@ -166,6 +166,19 @@ Principais variáveis (veja `.env.example`):
   - build e testes de frontend;
   - auditoria de dependências.
 
+### Manutenção dos lockfiles
+
+O backend e o frontend são projetos npm independentes. Use Node.js 22, como no CI, e mantenha cada `package-lock.json` junto do respectivo `package.json`. Para sincronizar após uma alteração de dependências e verificar instalações limpas:
+
+```bash
+npm install --package-lock-only
+npm install --package-lock-only --prefix src/apps/portal/frontend
+npm ci
+npm ci --prefix src/apps/portal/frontend
+```
+
+Revise e versione os lockfiles alterados com os manifests correspondentes. Na estabilização da Fase 1, os lockfiles existentes já estavam sincronizados; não foi necessária troca de versões ou do `react-scripts`.
+
 ### Governança de segurança automatizada
 
 - **CodeQL** em `.github/workflows/codeql.yml` para análise estática contínua.
