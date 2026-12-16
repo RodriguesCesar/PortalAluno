@@ -1,4 +1,5 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+dotenv.config();
 
 import { BoletimQueryService } from "../../../../Contexts/Boletim/application/queries/BoletimQueries";
 import { RegistrarNotaCommandHandler } from "../../../../Contexts/Boletim/application/commands/RegistrarNotaCommands";
