@@ -182,15 +182,29 @@ Revise e versione os lockfiles alterados com os manifests correspondentes. Na es
 ### Governança de segurança automatizada
 
 - **CodeQL** em `.github/workflows/codeql.yml` para análise estática contínua.
-- **Dependabot** em `.github/dependabot.yml` para atualização semanal de dependências e GitHub Actions.
+- **Dependabot** em `.github/dependabot.yml` para atualizações semanais de dependências e GitHub Actions. Atualizações de patch são agrupadas por projeto/ecossistema; atualizações minor, major e de segurança ficam em PRs individuais. O limite é de cinco PRs abertos por ecossistema.
 - **Secret scanning em CI** com Gitleaks em `.github/workflows/secret-scanning.yml`.
 
 ### Política de falha no pipeline
 
-- **Bloqueante**: lint/build/test e auditoria de dependências de produção do backend (`npm audit --omit=dev --audit-level=high`).
-- **Advisory (temporário)**: auditoria de dependências de produção do frontend.
-  - A falha é registrada no workflow, mas não bloqueia merge nesta fase.
-  - Meta: tornar bloqueante após estabilização das dependências legadas.
+- **Bloqueante**: lint/build/test e auditoria de dependências de produção do backend (`npm audit --omit=dev --audit-level=moderate`).
+- **Advisory (temporário)**: auditoria de dependências de produção do frontend (`npm audit --prefix src/apps/portal/frontend --omit=dev --audit-level=moderate`). A cadeia legada do `react-scripts` ainda reporta vulnerabilidades; os resultados ficam visíveis no CI, mas não bloqueiam merge até a atualização controlada dessa cadeia.
+
+### Rotina e critérios para atualizar dependências
+
+1. Tratar primeiro PRs de segurança, priorizando dependências de produção e severidade crítica/alta; em seguida, revisar os lotes de patch semanais.
+2. Revisar atualizações minor individualmente e majors por último, também em PRs individuais. Não agrupar projetos: backend e frontend mantêm manifests e lockfiles separados.
+3. Antes do merge, exigir CI verde, revisar o diff do lockfile e confirmar instalação limpa (`npm ci` no projeto afetado), testes/build e auditoria. Para o frontend, considerar explicitamente o resultado advisory e registrar findings legados que ainda não possam ser corrigidos sem mudança maior.
+4. Não habilitar auto-merge: um revisor aprova os critérios acima, e mudanças major exigem avaliação de compatibilidade e impacto.
+
+Comandos para verificar ambos os projetos localmente:
+
+```bash
+npm ci
+npm audit --omit=dev --audit-level=moderate
+npm ci --prefix src/apps/portal/frontend
+npm audit --prefix src/apps/portal/frontend --omit=dev --audit-level=moderate
+```
 
 ---
 
