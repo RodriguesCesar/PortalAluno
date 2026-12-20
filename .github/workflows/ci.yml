@@ -109,11 +109,11 @@ jobs:
         run: npm ci
 
       - name: Audit backend production dependencies (blocking)
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=moderate
 
       - name: Install frontend dependencies
         run: npm ci --prefix src/apps/portal/frontend
 
       - name: Audit frontend production dependencies (advisory)
-        run: npm audit --prefix src/apps/portal/frontend --omit=dev --audit-level=high
+        run: npm audit --prefix src/apps/portal/frontend --omit=dev --audit-level=moderate
         continue-on-error: true
